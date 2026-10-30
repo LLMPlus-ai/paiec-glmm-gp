@@ -1,0 +1,39 @@
+rows 3340581 kept for gbdt 1524969 test-like rows 841019 test-like pairs 762 benchmarks 55
+fold 0: best_iter=1
+fold 1: best_iter=1328
+fold 2: best_iter=1
+fold 3: best_iter=1
+fold 4: best_iter=3
+calibration a,b = [0.74408164 0.00283368]
+  const 0.5                test-like pair Brier = 0.2500   all-pairs Brier = 0.2500
+  IRT logit only           test-like pair Brier = 0.2529   all-pairs Brier = 0.2884
+  GBDT raw                 test-like pair Brier = 0.2442   all-pairs Brier = 0.2561
+  GBDT calibrated          test-like pair Brier = 0.2442   all-pairs Brier = 0.2539
+  oracle benchmark mean    test-like pair Brier = 0.2017   all-pairs Brier = 0.2146
+  oracle pair mean         test-like pair Brier = 0.1824   all-pairs Brier = 0.1461
+e_pc0                147.530500
+i_pat_mc_letters     139.852166
+e_pc2                100.252647
+i_log_feat_len        97.363227
+i_log_lines           97.336231
+e_pc4                 88.949920
+e_pc1                 71.465919
+a_th_total            61.240555
+i_pat_instruction     55.136854
+e_pc5                 54.792810
+s_log_params          54.530560
+i_log_chars           50.241676
+a_th_ne               47.830749
+e_pc7                 47.217357
+x_irt_logit           46.113847
+s_access              44.669822
+e_pc15                36.534999
+s_release             36.439717
+e_pc6                 34.854960
+e_pc12                33.944031
+i_log_words           32.622285
+e_pc8                 30.403099
+s_has_harness         30.290602
+a_th_name             27.785115
+e_pc14                26.725460
+numpy forest max |diff| vs lightgbm: 0.0

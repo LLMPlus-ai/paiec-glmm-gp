@@ -1,0 +1,6 @@
+random [0.19865 0.19768]
+accept_first [0.19757]
+uncertainty k1.5 [0.19674]
+uncertainty k3 [0.19733]
+variance k1.5 [0.19742]
+variance k3 [0.19755]

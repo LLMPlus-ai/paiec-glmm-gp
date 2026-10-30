@@ -1,0 +1,4 @@
+[abs] n*=1  per-fold argmin=[1, 1489, 1, 1, 2]  rel. loss at n* vs 1 round: 1.0000
+[abs] exported submission/artifacts/gbdt.json; numpy vs lightgbm max |diff| = 0.00e+00
+[within] n*=108  per-fold argmin=[117, 118, 135, 25, 62]  rel. loss at n* vs 1 round: 0.9967
+[within] exported submission/artifacts/gbdt_within.json; numpy vs lightgbm max |diff| = 0.00e+00

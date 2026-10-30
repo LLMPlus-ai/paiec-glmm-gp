@@ -1,0 +1,6 @@
+base-rate ridge: corr(bench mean pred, true) = 0.209  rmse = 1.208  sd(true) = 1.208
+within fold 0 best_iter 117
+within fold 1 best_iter 118
+within fold 2 best_iter 135
+within fold 3 best_iter 25
+within fold 4 best_iter 62

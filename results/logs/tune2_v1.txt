@@ -1,0 +1,8 @@
+start 0.20014 {"bench": 1.5, "pair": 0.8, "subject": 0.15, "item": 1.4, "rho": 0.99, "ell": 0.3, "prior_a": 1.4, "prior_b": 0.0}
+prior_a {1.0: np.float64(0.20037), 1.4: np.float64(0.20014), 1.8: np.float64(0.19999), 2.4: np.float64(0.1999)} -> 2.4
+item {1.2: np.float64(0.19997), 1.4: np.float64(0.1999), 1.7: np.float64(0.20005), 2.0: np.float64(0.20042)} -> 1.4
+rho {0.95: np.float64(0.19993), 0.99: np.float64(0.1999), 1.0: np.float64(0.1999)} -> 1.0
+ell {0.2: np.float64(0.20001), 0.3: np.float64(0.1999), 0.45: np.float64(0.19991)} -> 0.3
+bench {1.25: np.float64(0.2001), 1.5: np.float64(0.1999), 1.75: np.float64(0.19984)} -> 1.75
+pair {0.65: np.float64(0.19988), 0.8: np.float64(0.19984), 0.95: np.float64(0.19992)} -> 0.8
+BEST {"bench": 1.75, "pair": 0.8, "subject": 0.15, "item": 1.4, "rho": 1.0, "ell": 0.3, "prior_a": 2.4, "prior_b": 0.0} dev 0.19984

@@ -1,0 +1,25 @@
+{
+ "n_bench_testlike": 55,
+ "sd_bench_logit": 1.175472548231695,
+ "bench_mean_range": [
+  0.07407407407407407,
+  0.9271395348837209
+ ],
+ "n_pairs_testlike": 762,
+ "sd_pair_offset": 0.8643150294144909,
+ "corr_theta_pair_offset": 0.28285656293279854,
+ "frac_pairs_known_model": 0.821522309711286,
+ "item_split_half_corr": 0.7936569129621247,
+ "corr_textdiff_item_within": -0.025823503246130006,
+ "corr_textdiff_bench_mean": -0.33806905358233375,
+ "oracle_bench_mean_brier": 0.1995922108508197,
+ "oracle_pair_mean_brier": 0.1823820653437717,
+ "zero_shot_abs_brier": 0.24989114068249155,
+ "zero_shot_abs_within_brier": 0.24537096939801503,
+ "const_brier": 0.25,
+ "knn10_mean_corr_8m": 0.3545,
+ "knn10_median_corr_8m": 0.333,
+ "knn10_mean_corr_32m": 0.3568,
+ "knn10_median_corr_32m": 0.3589,
+ "knn_n_bench": 57
+}

@@ -1,0 +1,11 @@
+{
+ "data_revision": "54074453da7b9911be0f48e4c560be547bc84d21",
+ "n_dirs": 281,
+ "n_eligible": 160,
+ "n_bench": 90,
+ "n_resp": 3340581,
+ "n_subj": 3953,
+ "n_items": 138766,
+ "zip_size": "14.5\\,MB",
+ "time_per_call": "1.3\\,ms (prediction) and 6\\,ms (acquisition)"
+}

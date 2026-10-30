@@ -1,0 +1,11 @@
+data/
+dist/
+__pycache__/
+*.pyc
+report/*.aux
+report/*.log
+report/*.bbl
+report/*.blg
+report/*.out
+report/build.log
+.DS_Store

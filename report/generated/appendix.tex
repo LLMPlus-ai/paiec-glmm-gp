@@ -1,0 +1,17 @@
+\paragraph{Prior round selection.} Summed held-out validation log-loss (relative to one round) for the two boosted models. The absolute model is best after a single round: absolute success on an unseen benchmark is not learnable from our features. The within-benchmark model improves until round 108.
+
+\begin{center}\includegraphics[width=0.8\linewidth]{generated/cv_curves.pdf}\end{center}
+
+\paragraph{Per-pair ALC distribution.} \begin{center}\includegraphics[width=0.6\linewidth]{generated/pair_alc_hist.pdf}\end{center}
+
+\paragraph{Selected adaptation hyperparameters.} \texttt{bench}$=1.75$, \texttt{pair}$=0.8$, \texttt{subject}$=0.15$, \texttt{item}$=1.4$, \texttt{rho}$=0.99$, \texttt{ell}$=0.3$, \texttt{prior\_a}$=2.4$, \texttt{prior\_b}$=0.0$, \texttt{pitem}$=0.0$.
+
+
+\paragraph{Effect of co-evaluated subjects.}\label{app:share} Brier ALC on validation pairs grouped by the number of sampled pairs that share the target pair's benchmark in the same episode (including itself).
+\begin{center}\small\begin{tabular}{lrrrr}\toprule
+Pairs on the benchmark & \#pairs & Empirical mean & Ours (full) & Ours, no pooling \\ \midrule
+1 & 270 & 0.2575 & 0.2166 & 0.2166 \\
+2 & 228 & 0.2433 & 0.2044 & 0.2079 \\
+3 & 312 & 0.2403 & 0.1987 & 0.2057 \\
+4 & 192 & 0.2495 & 0.2051 & 0.2132 \\
+\bottomrule\end{tabular}\end{center}

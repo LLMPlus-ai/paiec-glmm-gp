@@ -1,0 +1,94 @@
+"""Final experiments on validation episodes (never used for tuning).
+
+Writes results/experiments.json with, for every method: Brier ALC (mean over
+pairs, averaged over acquisition seeds), its standard error (pairs resampled by
+episode), per-budget Brier and ECE.
+
+Usage: python experiments.py <work dir> <scales json> <out json>
+"""
+
+import json
+import pickle
+import sys
+
+import numpy as np
+
+sys.path.insert(0, "src")
+sys.path.insert(0, "submission")
+from simulate import BUDGETS, WEIGHTS, Predictor, make_episodes, run_episode, with_prior  # noqa: E402
+sys.path.insert(0, "experimental")
+import labeling_uncertainty as labeling  # noqa: E402
+
+SEEDS = (0, 1, 2)
+
+
+def labeling_policy():
+    """Wrap the submitted labeling.acquisition_function for the simulator."""
+    def pol(p, ctx):
+        c = {"subject_id": "pair%d_%d" % (pol.episode, ctx["pair"]), "benchmark_id": "b",
+             "labels_acquired": ctx["labels_acquired"], "labels_remaining": ctx["labels_remaining"],
+             "max_labels": 31, "items_remaining": ctx["items_remaining"]}
+        return labeling.acquisition_function([{}, {"item_content": str(pol.calls)}], p, [], c)
+    pol.episode, pol.calls = 0, 0
+    return pol
+
+
+def run(episodes, make_pred, mode="model", policy="random", pooling=True):
+    per_seed, eces = [], []
+    for seed in SEEDS:
+        rng = np.random.default_rng(seed)
+        B = []
+        for ei, ep in enumerate(episodes):
+            if callable(policy):
+                policy.episode = seed * 100000 + ei
+                labeling._HISTORY.clear()
+            B.append(run_episode(ep, make_pred(), policy, rng, mode, pooling, eces))
+        per_seed.append(B)
+    B = np.mean([np.concatenate(b) for b in per_seed], axis=0)          # pairs x budgets
+    alc = B @ np.asarray(WEIGHTS)
+    ep_id = np.concatenate([[i] * len(b) for i, b in enumerate(per_seed[0])])
+    # Episode-level bootstrap SE of the pair-mean ALC.
+    rng = np.random.default_rng(123)
+    n_ep = len(per_seed[0])
+    boots = []
+    for _ in range(500):
+        pick = rng.integers(0, n_ep, n_ep)
+        idx = np.concatenate([np.flatnonzero(ep_id == e) for e in pick])
+        boots.append(alc[idx].mean())
+    ece = {BUDGETS[b]: float(np.mean([v for k, v in eces if k == b])) for b in range(len(BUDGETS))}
+    return {"alc": float(alc.mean()), "se": float(np.std(boots)), "per_budget": B.mean(0).round(5).tolist(),
+            "ece": ece, "pair_alc": alc.tolist(), "n_pairs": int(len(alc))}
+
+
+def main(work, scales_path, out_path):
+    best = json.load(open(scales_path))
+    raw = np.load(f"{work}/oof_abs.npy") + np.load(f"{work}/oof_within.npy")
+    val = with_prior(pickle.load(open(f"{work}/eps_val.pkl", "rb")), raw)
+    c0 = float(np.median(np.load(f"{work}/oof_abs.npy")))
+    const_prior = with_prior(pickle.load(open(f"{work}/eps_val.pkl", "rb")), np.full(len(raw), c0))
+    res = {}
+
+    def log(name, r):
+        res[name] = r
+        print(f"{name:44s} ALC={r['alc']:.4f} ±{r['se']:.4f}  {np.round(r['per_budget'], 4).tolist()}", flush=True)
+        json.dump(res, open(out_path, "w"))
+
+    P = lambda **kw: (lambda: Predictor(dict(best, **kw)))
+    log("Constant 0.5", run(val, P(), mode="const"))
+    log("Empirical mean (official baseline)", run(val, P(), mode="emp_mean"))
+    log("Zero-label prior only", run(val, lambda: Predictor(best, adapt=False)))
+    log("GLMM, constant prior", run(const_prior, P()))
+    log("GLMM, no item effects", run(val, P(item=1e-3, pitem=0.0)))
+    log("GLMM, independent item effects (rho=0)", run(val, P(rho=0.0, item=0.6)))
+    log("GLMM + GP item effects (full)", run(val, P()))
+    log("Full, no cross-pair pooling", run(val, P(), pooling=False))
+    log("Full + uncertainty acquisition (labeling.py)", run(val, P(), policy=labeling_policy()))
+    # Robustness: one acquisition/evaluation split per benchmark (no item overlap).
+    vb = with_prior(make_episodes(sys.argv[4] if len(sys.argv) > 4 else "data/v1", n=200, seed=2, split="bench"), raw)
+    log("[bench split] Empirical mean", run(vb, P(), mode="emp_mean"))
+    log("[bench split] Full", run(vb, P()))
+    log("[bench split] Full + uncertainty acquisition", run(vb, P(), policy=labeling_policy()))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1], sys.argv[2], sys.argv[3])

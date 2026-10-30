@@ -1,0 +1,8 @@
+19:09:02 rows 3340581 items 138766 subjects 3953 benchmarks 90
+19:09:02 embedding 138766 items
+19:10:27 fold 0: rasch converged=False names=457 held-out rows=169768 (65s)
+19:11:21 fold 1: rasch converged=False names=367 held-out rows=625204 (55s)
+19:12:10 fold 2: rasch converged=False names=443 held-out rows=899389 (49s)
+19:13:10 fold 3: rasch converged=False names=431 held-out rows=221807 (60s)
+19:13:50 fold 4: rasch converged=False names=455 held-out rows=1424413 (40s)
+19:15:41 final rasch converged False names 466

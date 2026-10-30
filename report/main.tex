@@ -1,0 +1,169 @@
+\documentclass{article}
+
+\usepackage[sglblindworkshop, final]{neurips_2026}
+\workshoptitle{Predictive AI Evaluation Competition (PAIEC)}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsfonts}
+\usepackage{amsmath}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{multirow}
+
+\input{generated/macros.tex}
+
+\title{Borrowing Strength Across Subjects and Items:\\
+Hierarchical Bayesian Test-Time Adaptation for Predictive AI Evaluation}
+
+\input{authors.tex}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+We describe our submission to the NeurIPS 2026 Predictive AI Evaluation Competition, which asks for the probability that an AI system answers an item from a \emph{previously unseen benchmark} correctly, before and after a few outcomes are revealed. A variance decomposition of the public Measurement Data Bank shows why the task is hard. Benchmark base rates vary with a logit standard deviation of \SDBENCH{} and are essentially unpredictable from item text on held-out benchmarks. Subject offsets within a benchmark vary nearly as much (\SDPAIR{}) and are only weakly explained by cross-benchmark ability (correlation \CORRTHETA{}). Item difficulty, by contrast, is highly consistent across subjects (split-half correlation \ITEMREL{}) and clusters semantically within a benchmark. Our method follows this structure. A deliberately conservative zero-label prior (hierarchical Rasch abilities and a gradient-boosted model of \emph{within-benchmark} deviations) feeds a logistic GLMM fitted at test time to \emph{all} revealed labels. The GLMM has benchmark, subject--benchmark and subject offsets plus a Gaussian-process item effect over static text embeddings, so each revealed outcome informs other subjects on the same benchmark and semantically similar items. Under a simulator that reproduces the official streaming protocol on held-out training benchmarks, the method reaches a Brier ALC of \ALCFULL{} versus \ALCEMP{} for the official Empirical Mean baseline and \ALCCONST{} for a constant $0.5$. The submission depends only on \texttt{numpy}, makes no network calls, and is fully reproducible from the public data.
+\end{abstract}
+
+\section{Introduction}
+
+Predictive evaluation replaces expensive runs of an AI system on an item with a calibrated forecast of the outcome. The PAIEC task~\cite{paiec2026} scores forecasts on benchmarks from a private pool that never appears in training, at label budgets $n \in \{0,1,3,7,15,31\}$ per subject--benchmark pair. The headline metric is Brier ALC $=0.1B_0+0.2B_1+0.2B_3+0.2B_7+0.2B_{15}+0.1B_{31}$, averaged equally over pairs. Eighty percent of the weight therefore falls on the regime with $1$--$15$ revealed labels. What matters most is how quickly and safely a predictor turns a handful of outcomes into calibrated forecasts, not zero-shot accuracy alone.
+
+Our contributions are:
+\begin{enumerate}
+\item \textbf{A quantitative account of what is predictable} on held-out benchmarks (\S\ref{sec:analysis}), using leave-benchmark-out features on the public Measurement Data Bank~\cite{measurementdb2026}. It shows where signal exists (shared item difficulty, semantic item neighbourhoods, cross-subject benchmark offsets) and where it does not (benchmark base rates from text).
+\item \textbf{A hierarchical Bayesian adaptation layer} (\S\ref{sec:glmm}) that exploits a property of the evaluation interface: \texttt{labeled} contains the revealed labels of \emph{every} sampled pair. A logistic GLMM with a Gaussian-process (GP) item effect pools those labels across subjects and semantically related items, with Laplace-approximate posterior uncertainty.
+\item \textbf{A protocol-faithful simulator} (\S\ref{sec:setup}) that reproduces the coordinator's streaming acquisition, nested budgets, 50/50 pool split and pair-level averaging on held-out training benchmarks. We use it for every design decision and report honest validation numbers, including negative results.
+\item \textbf{A dependency-free, reproducible implementation}: tree ensembles, a WordPiece tokenizer and static embeddings, all re-implemented in \texttt{numpy} and verified bit-for-bit against their reference libraries.
+\end{enumerate}
+
+\paragraph{Related work.} The prior builds on item response theory~\cite{rasch1960}, which recent efficient-evaluation work uses to estimate LLM performance from few items~\cite{polo2024tinybenchmarks}. The adaptation layer is a standard logistic GLMM with a Gaussian-process~\cite{rasmussen2006} random effect, fitted with the Laplace approximation and the probit approximation to the predictive~\cite{mackay1992}. Gradient boosting uses LightGBM~\cite{lightgbm}. The official baselines~\cite{paiec_baselines_2026} include an Empirical Mean predictor and an LLM-based Bayesian Linguistic Evaluator; our approach uses no LLM at inference time.
+
+\section{Data}
+\label{sec:data}
+
+\paragraph{Source.} We use only the public Measurement Data Bank~\cite{measurementdb2026} (Hugging Face \texttt{aims-foundations/measurement-db}, revision \texttt{\DATAREV}), which is the official training resource and lies within the benchmark inventory. We apply the eligibility rule of the official baseline (binary, item-level responses, \texttt{release = public}); \NELIG{} of \NDIRS{} benchmark directories qualify. The competition's subjects are 2025--2026 base models, so we keep responses from subjects released in 2024--2026. This leaves \NBENCH{} benchmarks with \NRESP{} responses from \NSUBJ{} subjects on \NITEMS{} items. Huge benchmarks are bounded by sampling at most 4{,}000 items per benchmark and three recorded trials per subject--item. Subject and item dictionaries are rebuilt exactly as the platform presents them: eight subject strings, item content, item features and interactors, with \texttt{""} for missing values.
+
+\paragraph{Test-like pairs.} Mirroring the evaluation rules, we call a subject--benchmark pair \emph{test-like} if the subject was released in 2025--2026 and attempted at least 80 distinct items. There are \NPAIRSTL{} such pairs on \NBENCHTL{} benchmarks. All reported metrics average over test-like pairs of benchmarks that were held out from every fitted component.
+
+\paragraph{Folds.} Benchmarks are randomly partitioned into five folds of 18. Every feature, model and hyperparameter used to score a benchmark is fitted without that benchmark's fold. This mimics the private test pool, which is disjoint at the benchmark level.
+
+\section{What is predictable on an unseen benchmark?}
+\label{sec:analysis}
+
+Table~\ref{tab:analysis} decomposes test-like outcomes on the logit scale, using out-of-fold quantities only.
+
+\begin{table}[t]
+\centering
+\caption{Sources of variation on held-out benchmarks (test-like pairs, out-of-fold features). Brier scores are averaged equally over pairs.}
+\label{tab:analysis}
+\small
+\begin{tabular}{p{0.78\linewidth}r}
+\toprule
+Quantity & Value \\
+\midrule
+SD of benchmark mean success (logit) & \SDBENCH \\
+SD of subject--benchmark offset within benchmark (logit) & \SDPAIR \\
+Corr.\ of out-of-fold Rasch ability with within-benchmark pair offset & \CORRTHETA \\
+Split-half corr.\ of item success rates across disjoint subject halves & \ITEMREL \\
+Corr.\ of item success with mean of its 10 text neighbours (within benchmark, median) & \KNNCORR \\
+Corr.\ of text-predicted difficulty with item success (within benchmark) & \CORRDIFFWITHIN \\
+\midrule
+Brier: constant 0.5 / zero-label prior (ours) & 0.2500 / \BZEROSHOT \\
+Brier: oracle benchmark mean / oracle pair mean & \BORACLEBENCH{} / \BORACLEPAIR \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Three findings shape the method. \emph{(i) Base rates are the dominant unknown and are not recoverable from text.} A ridge model predicting a held-out benchmark's mean success from its items' embeddings performs no better than the global mean. A gradient-boosted model of absolute success, given out-of-fold abilities and text features, selects a single boosting round under cross-validation: its predictions are effectively constant. \emph{(ii) Relative structure is partly transferable.} Out-of-fold Rasch abilities correlate with within-benchmark subject offsets (\CORRTHETA), and a model of within-benchmark deviations lowers the zero-label Brier from 0.2500 to \BZEROSHOT. \emph{(iii) Items carry strong, shared and semantically clustered signal.} Item difficulty agrees across disjoint subject sets (\ITEMREL), and an item's text neighbours within the same benchmark predict its success (median correlation \KNNCORR). Revealed labels are therefore informative far beyond the pair they were acquired for.
+
+\section{Method}
+\label{sec:method}
+
+\subsection{Zero-label prior}
+\label{sec:prior}
+
+\paragraph{Subject abilities.} We fit a hierarchical Rasch model~\cite{rasch1960} by L-BFGS:
+$\operatorname{logit}P(y=1)=\theta_{\text{name}}+\theta_{\text{name,effort}}+\theta_{\text{config}}-\mu_b-\beta_i$,
+with Gaussian priors (SDs $1.5, 0.5, 0.7, 3, 1.5$). The model name transfers across harnesses and benchmarks; the configuration term (harness, version, access date) rarely recurs on new benchmarks. Responses are capped at an effective 400 per pair so that large benchmarks do not dominate. For each fold, the model is refitted without that fold, so no benchmark's features use its own labels. A provider-level mean ability covers unseen models.
+
+\paragraph{Item text.} Items are embedded with Model2Vec \texttt{potion-base-8M}~\cite{model2vec} (256-d static token vectors distilled from \texttt{bge-base-en-v1.5}). We re-implemented its BERT-uncased WordPiece tokenizer and pooling in pure Python/\texttt{numpy}; the token ids match the reference \texttt{tokenizers} library on all tested items. We add 21 hand-crafted statistics (length, multiple-choice markers, \LaTeX, code, clinical and harm vocabulary, feature-string size, interactor presence), a ridge prediction of item difficulty, and 16 benchmark-balanced principal components.
+
+\paragraph{Two boosted models.} On the resulting 107 features we train two LightGBM~\cite{lightgbm} models with pair-balanced weights (2025--2026 subjects up-weighted $2\times$). The \emph{absolute} model predicts success directly. The \emph{within} model uses each training benchmark's mean logit as a fixed offset (\texttt{init\_score}), so it learns only within-benchmark structure. A single number of boosting rounds per model is chosen from the \emph{sum} of the five held-out validation curves, so no fold picks its own stopping point. This gives $n^*=\NSTARABS$ for the absolute model and $n^*=\NSTARWITHIN$ for the within model. The prior logit is $m(s,i)=a\,(f_{\text{abs}}+f_{\text{within}})$. Both forests are exported to JSON and evaluated by a vectorised \texttt{numpy} tree walker, which matches LightGBM exactly on 2{,}000 test rows.
+
+\subsection{Test-time adaptation: a GLMM with Gaussian-process item effects}
+\label{sec:glmm}
+
+The evaluation interface passes \texttt{labeled}, the revealed outcomes of \emph{all} sampled pairs at the current budget, to every call. We model
+\begin{equation}
+\operatorname{logit}P(y=1\mid s,i)=m(s,i)+u_b+v_{s,b}+g_s+w_b(i),
+\end{equation}
+with a benchmark offset $u_b\sim\mathcal N(0,\tau_b^2)$ shared by every subject on $b$, a subject--benchmark offset $v_{s,b}\sim\mathcal N(0,\tau_p^2)$, a subject offset $g_s\sim\mathcal N(0,\tau_s^2)$ shared across benchmarks, and a GP item effect shared by all subjects on $b$:
+\begin{equation}
+\operatorname{Cov}\big(w_b(i),w_b(j)\big)=\tau_w^2\Big(\rho\,\exp\!\big(-\tfrac{\lVert e_i-e_j\rVert^2}{2\ell}\big)+(1-\rho)\,\mathbb 1[i=j]\Big),
+\end{equation}
+where $e_i$ is the unit-norm item embedding and $i=j$ means identical visible content, features and interactors. Given the labeled set, we find the posterior mode by Newton's method on the joint log-posterior (all parameters, including the item effects of labeled items) and take the Laplace covariance $H^{-1}$. For a target, the predictive logit is linear in the parameters: offsets enter with coefficient 1 and the GP item effect through the kriging weights $K_{LL}^{-1}k_{L t}$. Its mean $\mu$ and variance $\sigma^2$ (posterior plus GP conditional variance) give $p=\sigma\big(\mu/\sqrt{1+\pi\sigma^2/8}\big)$~\cite{mackay1992}. With no labels this is the prior marginalised over all random effects. As labels accumulate, the benchmark offset is learned from every subject on $b$, the pair offset from the pair's own labels, and the item field from all labeled items of $b$. The posterior depends only on \texttt{labeled}, so it is computed once per distinct label set and cached; individual predictions take milliseconds.
+
+The six hyperparameters $(\tau_b,\tau_p,\tau_s,\tau_w,\rho,\ell)$ and the prior scale $a$ were chosen by coordinate search on development episodes (\S\ref{sec:setup}), averaging over two acquisition seeds. The selected values are $\tau_b=\TAUB$, $\tau_p=\TAUP$, $\tau_s=\TAUS$, $\tau_w=\TAUW$, $\rho=\RHO$, $\ell=\ELL$, $a=\PRIORA$.
+
+\subsection{Acquisition}
+\label{sec:acq}
+
+We implemented and evaluated a streaming acquisition policy (\texttt{experimental/labeling\_uncertainty.py}): quantile-thresholded uncertainty sampling. Each pair keeps the scores $-|p-0.5|$ of the candidates seen so far. A candidate is bought if its score lies in the top fraction $\kappa\cdot\texttt{labels\_remaining}/\texttt{items\_remaining}$ ($\kappa=1.5$) of that history. The first three candidates of a pair use the platform's random rule, implemented with a deterministic hash, and the policy always buys when every remaining candidate is needed to fill the budget. \ACQSENTENCE{} Two features of the protocol explain this. First, pools hold only 45--180 items for 31 labels, which leaves little room for selection. Second, under our model the most valuable early labels are those that identify the benchmark and pair offsets, and every item informs these about equally. Uncertainty sampling also biases the labeled sample toward mid-difficulty items, which our Laplace-approximate GLMM corrects only partially. \textbf{The submission therefore omits \texttt{labeling.py}} and uses the platform's random acquisition.
+
+\section{Experimental setup}
+\label{sec:setup}
+
+\paragraph{Simulator.} We re-implemented the coordinator of the official streaming client (\texttt{tools/streaming\_ingestion.py}) on held-out training benchmarks. An episode samples benchmarks in random order and one to four test-like subjects per benchmark. Each pair receives 90--360 items, subject to the platform's cap of 1{,}000 unique subject--item pairs (3--10 pairs per episode, median 5, on 1--6 benchmarks). Items are split 50/50 per pair into acquisition and evaluation pools, keeping all trials together. Candidates stream in a fixed random order, and the default policy buys with probability \texttt{labels\_remaining}/\texttt{items\_remaining}, exactly as the platform does. Acquisition proceeds to each checkpoint for all pairs, and \texttt{labeled} then contains every pair's labels. Brier is computed per pair on all evaluation responses and combined into ALC with the official weights. Priors come from out-of-fold models, so every simulated benchmark is unseen.
+
+\paragraph{Protocol.} We tune on 150 development episodes (seed 1) and report on 200 disjoint validation episodes (seed 2), averaging three acquisition seeds. Standard errors come from an episode-level bootstrap. As a robustness check we also report a variant in which the 50/50 split is shared by all subjects on a benchmark, so no evaluation item is ever labeled for another subject.
+
+\section{Results}
+\label{sec:results}
+
+\input{generated/main_table.tex}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{generated/learning_curves.pdf}
+\caption{Brier score versus label budget on validation episodes (mean over test-like pairs and three acquisition seeds). Budgets are equally spaced on the $\log_2(n+1)$ axis used by Brier ALC.}
+\label{fig:curves}
+\end{figure}
+
+\RESULTSTEXT
+
+\section{Limitations}
+\label{sec:limits}
+
+\emph{Simulator fidelity.} The private pool's benchmark mix, subjects, pair sampling and pool-split granularity are unknown. Our simulator follows the published rules, but its numbers are estimates, not leaderboard results. Gains that depend on item overlap across subjects disappear if the platform splits pools per benchmark; we report that case separately. \emph{Zero-label accuracy.} Our prior barely improves on a constant at budget 0. We consider this an honest finding about cold-start benchmarks rather than a solved problem, and text-only signals may not suffice. \emph{Model coverage.} Abilities exist for models seen in training. Subjects new to the registry fall back to provider means and metadata, and the adaptation layer must do the rest. \emph{Embeddings.} Static embeddings are fast and dependency-free but coarse; a stronger encoder changed the neighbour signal only marginally (\S\ref{sec:results}). \emph{Tuning noise.} Differences of about $10^{-3}$ ALC are comparable to the variation between acquisition seeds.
+
+\section{Reproducibility}
+\label{sec:repro}
+
+All code, logs and the exact data revision are released (link in \texttt{authors.tex}/OpenReview). Starting from a clone and an approved Hugging Face login, the pipeline runs on a laptop CPU in under an hour:
+{\small\begin{verbatim}
+python src/build_data.py <measurement-db> data/v1   # tables
+python src/train.py data/v1 submission/artifacts    # embeddings, OOF Rasch
+python src/train_priors.py data/v1 submission/artifacts
+cd src && python make_episodes.py ../data/v1 && cd ..
+python src/tune2.py data/v1/work                    # adaptation scales
+python src/experiments.py data/v1/work <scales> results/experiments.json
+python tools/build_submission.py                    # ZIP + official check
+\end{verbatim}}
+All random seeds are fixed. The submission ZIP contains \texttt{model.py}, the \texttt{paiec\_rt} package and the fitted artifacts (\ZIPSIZE); it has no \texttt{labeling.py}, so the platform's random acquisition applies. It passes the official \texttt{check\_submission\_zip.py}. A local end-to-end run of the packaged ZIP, which builds inputs exactly as the platform does and calls the official \texttt{AcquisitionHook}, needed about \TIMEPER{} per call. A full evaluation therefore takes seconds against the 8-hour limit. A separate check confirms that runtime features equal the training features to within float32 rounding on 200 random responses, and that predictions agree to $10^{-8}$ under \texttt{numpy} 1.26 and 2.4.
+
+\paragraph{Disclosures.} \emph{Training data:} only the public Measurement Data Bank (revision above); no other benchmark data, web data or test data were used. \emph{Pretrained models:} Model2Vec \texttt{potion-base-8M} (MIT license), used frozen. \emph{Runtime:} no network or API access. \emph{AI assistance:} we used an LLM-based coding assistant (Claude Code with Claude Opus) for implementation, experiment scripting and drafting this report. All design decisions, results and text were reviewed by the author(s), who take responsibility for them.
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\appendix
+\section{Additional results}
+\input{generated/appendix.tex}
+
+\end{document}
