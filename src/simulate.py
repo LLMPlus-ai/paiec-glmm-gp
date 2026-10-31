@@ -46,8 +46,11 @@ def load_sim_data(data_dir):
     cand = rows[modern & (rows["n_items_pair"] >= 80)]
     pairs = cand.groupby(["slug", "skey"]).size().reset_index()[["slug", "skey"]]
     by_pair = {k: v for k, v in cand.groupby(["slug", "skey"])}
-    E = np.load(os.path.join(work, "emb.npy")).astype(np.float64)
+    E = np.load(os.path.join(work, "emb.npy")).astype(np.float32)
     E /= np.linalg.norm(E, axis=1, keepdims=True) + 1e-12
+    tags = os.path.join(work, "tags.npy")
+    if os.path.exists(tags):
+        E = np.hstack([E, np.load(tags)])
     return pairs, by_pair, E
 
 

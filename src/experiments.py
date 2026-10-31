@@ -62,32 +62,41 @@ def run(episodes, make_pred, mode="model", policy="random", pooling=True):
 
 def main(work, scales_path, out_path):
     best = json.load(open(scales_path))
+    v1 = json.load(open(f"{work}/final_scales.json"))
     raw = np.load(f"{work}/oof_abs.npy") + np.load(f"{work}/oof_within.npy")
-    val = with_prior(pickle.load(open(f"{work}/eps_val.pkl", "rb")), raw)
+    val = with_prior(pickle.load(open(f"{work}/eps_real_val.pkl", "rb")), raw)
     c0 = float(np.median(np.load(f"{work}/oof_abs.npy")))
-    const_prior = with_prior(pickle.load(open(f"{work}/eps_val.pkl", "rb")), np.full(len(raw), c0))
+    const_prior = with_prior(pickle.load(open(f"{work}/eps_real_val.pkl", "rb")), np.full(len(raw), c0))
     res = {}
 
     def log(name, r):
         res[name] = r
-        print(f"{name:44s} ALC={r['alc']:.4f} ±{r['se']:.4f}  {np.round(r['per_budget'], 4).tolist()}", flush=True)
+        print(f"{name:44s} ALC={r['alc']:.4f} \u00b1{r['se']:.4f}  {np.round(r['per_budget'], 4).tolist()}", flush=True)
         json.dump(res, open(out_path, "w"))
 
     P = lambda **kw: (lambda: Predictor(dict(best, **kw)))
     log("Constant 0.5", run(val, P(), mode="const"))
     log("Empirical mean (official baseline)", run(val, P(), mode="emp_mean"))
     log("Zero-label prior only", run(val, lambda: Predictor(best, adapt=False)))
+    log("Previous model (first submission)", run(val, lambda: Predictor(v1)))
     log("GLMM, constant prior", run(const_prior, P()))
-    log("GLMM, no item effects", run(val, P(item=1e-3, pitem=0.0)))
-    log("GLMM, independent item effects (rho=0)", run(val, P(rho=0.0, item=0.6)))
-    log("GLMM + GP item effects (full)", run(val, P()))
+    log("GLMM, no item effects", run(val, P(item=1e-3, tag=0.0, pitem=0.0)))
+    log("GLMM, independent item effects (rho=0)", run(val, P(rho=0.0, item=0.6, tag=0.0)))
+    log("Full without tag kernel", run(val, P(tag=0.0)))
+    log("Full without centring", run(val, P(centre_k=-1.0, ell=0.3)))
+    log("Full without population offset (prior_b=0)", run(val, P(prior_b=0.0)))
+    log("Full model", run(val, P()))
     log("Full, no cross-pair pooling", run(val, P(), pooling=False))
     log("Full + uncertainty acquisition (labeling.py)", run(val, P(), policy=labeling_policy()))
     # Robustness: one acquisition/evaluation split per benchmark (no item overlap).
-    vb = with_prior(make_episodes(sys.argv[4] if len(sys.argv) > 4 else "data/v1", n=200, seed=2, split="bench"), raw)
+    kw = dict(subj_range=(1, 3), item_range=(88, 137))
+    vb = with_prior(make_episodes(sys.argv[4] if len(sys.argv) > 4 else "data/v1", n=200, seed=2, split="bench", **kw), raw)
     log("[bench split] Empirical mean", run(vb, P(), mode="emp_mean"))
     log("[bench split] Full", run(vb, P()))
-    log("[bench split] Full + uncertainty acquisition", run(vb, P(), policy=labeling_policy()))
+    # Robustness: the larger pools of the original simulator setting.
+    wide = with_prior(make_episodes(sys.argv[4] if len(sys.argv) > 4 else "data/v1", n=200, seed=2), raw)
+    log("[1-4 subjects, 90-360 items] Previous model", run(wide, lambda: Predictor(v1)))
+    log("[1-4 subjects, 90-360 items] Full", run(wide, P()))
 
 
 if __name__ == "__main__":

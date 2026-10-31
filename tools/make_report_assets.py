@@ -23,7 +23,8 @@ BUDGETS = [0, 1, 3, 7, 15, 31]
 
 f3 = lambda v: f"{v:.3f}"
 f4 = lambda v: f"{v:.4f}"
-full = X["GLMM + GP item effects (full)"]
+full = X["Full model"]
+prev = X["Previous model (first submission)"]
 emp = X["Empirical mean (official baseline)"]
 acq = X.get("Full + uncertainty acquisition (labeling.py)")
 use_acq = acq is not None and acq["alc"] < full["alc"]
@@ -39,6 +40,8 @@ macros = {
     "NSTARABS": str(CV["abs"]["n_star"]), "NSTARWITHIN": str(CV["within"]["n_star"]),
     "TAUB": str(CFG["bench"]), "TAUP": str(CFG["pair"]), "TAUS": str(CFG["subject"]), "TAUW": str(CFG["item"]),
     "RHO": str(CFG["rho"]), "ELL": str(CFG["ell"]), "PRIORA": str(CFG["prior_a"]),
+    "PRIORB": str(CFG["prior_b"]), "TAUTAG": str(CFG["tag"]), "CENTREK": str(CFG["centre_k"]), "VARSCALE": str(CFG["var_scale"]),
+    "ALCPREV": f4(prev["alc"]),
     "DATAREV": META["data_revision"][:12], "NELIG": str(META["n_eligible"]), "NDIRS": str(META["n_dirs"]),
     "NBENCH": str(META["n_bench"]), "NRESP": f"{META['n_resp']:,}".replace(",", "{,}"),
     "NSUBJ": f"{META['n_subj']:,}".replace(",", "{,}"), "NITEMS": f"{META['n_items']:,}".replace(",", "{,}"),
@@ -59,12 +62,16 @@ rows = [
     ("GLMM, constant prior", "GLMM, constant prior"),
     ("GLMM, no item effects", "GLMM, no item effects"),
     ("GLMM, independent item effects", "GLMM, independent item effects (rho=0)"),
-    ("GLMM + GP item effects (\\textbf{full})", "GLMM + GP item effects (full)"),
+    ("Full without tag kernel", "Full without tag kernel"),
+    ("Full without centring", "Full without centring"),
+    ("Full without population offset", "Full without population offset (prior_b=0)"),
+    ("First submitted model", "Previous model (first submission)"),
+    ("\\textbf{Full model}", "Full model"),
     ("\\quad full, no cross-pair pooling", "Full, no cross-pair pooling"),
     ("\\quad full + uncertainty acquisition", "Full + uncertainty acquisition (labeling.py)"),
 ]
 lines = [r"\begin{table}[t]", r"\centering",
-         r"\caption{Validation results (200 held-out episodes, " + f"{full['n_pairs']:,}".replace(",", "{,}") +
+         r"\caption{Validation results (200 held-out episodes with the platform's observed composition, " + f"{full['n_pairs']:,}".replace(",", "{,}") +
          r" pair-episodes, 3 acquisition seeds). Brier at each label budget and Brier ALC (lower is better); "
          r"$\pm$ is an episode-bootstrap standard error.}",
          r"\label{tab:main}", r"\footnotesize", r"\setlength{\tabcolsep}{3.5pt}",
@@ -76,11 +83,12 @@ for label, key in rows:
     r = X[key]
     b = " & ".join(f"{v:.4f}" for v in r["per_budget"])
     alc = f"{r['alc']:.4f} $\\pm$ {r['se']:.4f}"
-    if key == ("Full + uncertainty acquisition (labeling.py)" if use_acq else "GLMM + GP item effects (full)"):
+    if key == ("Full + uncertainty acquisition (labeling.py)" if use_acq else "Full model"):
         alc = r"\textbf{" + f"{r['alc']:.4f}" + r"} $\pm$ " + f"{r['se']:.4f}"
     lines.append(f"{label} & {b} & {alc} \\\\")
     if key in ("Zero-label prior only",):
         lines.append(r"\midrule")
+wide_keys = [k for k in X if k.startswith("[1-4 subjects")]
 bench_keys = [k for k in X if k.startswith("[bench split]")]
 if bench_keys:
     lines.append(r"\midrule")
@@ -89,6 +97,12 @@ if bench_keys:
         r = X[k]
         b = " & ".join(f"{v:.4f}" for v in r["per_budget"])
         lines.append(f"{k.replace('[bench split] ', '')} & {b} & {r['alc']:.4f} $\\pm$ {r['se']:.4f} \\\\")
+if wide_keys:
+    lines.append(r"\multicolumn{8}{l}{\emph{Robustness: 1--4 subjects per benchmark, 90--360 items per pair}} \\")
+    for k in wide_keys:
+        r = X[k]
+        b = " & ".join(f"{v:.4f}" for v in r["per_budget"])
+        lines.append(f"{k.split('] ')[1]} & {b} & {r['alc']:.4f} $\\pm$ {r['se']:.4f} \\\\")
 lines += [r"\bottomrule", r"\end{tabular}", r"\end{table}"]
 open(os.path.join(GEN, "main_table.tex"), "w").write("\n".join(lines) + "\n")
 
@@ -109,7 +123,11 @@ txt.append(
 if noitem and indep:
     txt.append(
         f" Item effects matter at larger budgets: removing them gives {f4(noitem['alc'])}, independent item effects "
-        f"{f4(indep['alc'])}, and the GP over text embeddings {f4(full['alc'])}. The largest gains are at $B_{{15}}$ and $B_{{31}}$.")
+        f"{f4(indep['alc'])}, and the full item field {f4(full['alc'])}. The largest gains are at $B_{{15}}$ and $B_{{31}}$.")
+tagless, uncent, nob = X.get("Full without tag kernel"), X.get("Full without centring"), X.get("Full without population offset (prior_b=0)")
+txt.append(
+    f" Three refinements separate the full model from the first one we submitted ({f4(prev['alc'])}): removing the tag kernel gives "
+    f"{f4(tagless['alc'])}, removing centring {f4(uncent['alc'])}, and removing the population offset {f4(nob['alc'])}.")
 if nopool:
     txt.append(
         f" Restricting each pair to its own labels (no pooling across the sampled pairs) gives {f4(nopool['alc'])}. Most of the "
@@ -126,11 +144,12 @@ txt.append(
     " The mean per-pair ECE of the full model falls from "
     + ", ".join(f"{ece_full[str(b)] if str(b) in ece_full else ece_full[b]:.3f}" for b in BUDGETS)
     + " across budgets 0, 1, 3, 7, 15 and 31. At small budgets it is dominated by the unknown benchmark base rate, since predictions "
-    "sit near the population mean while pair success rates range from 7\\% to 93\\%. Per-pair ECE on 45--180 items is also inflated by "
+    "sit near the population mean while pair success rates range from 7\\% to 93\\%. Per-pair ECE on about 45--70 items is also inflated by "
     "sampling noise.")
 txt.append(
-    " Two further ideas did not help and were dropped. A subject-specific GP item effect $q_{s,b}(i)$ raised ALC on the development "
-    "episodes (0.2001 to 0.2008 as its scale grew from 0 to 1). Weighting a model's past offsets by benchmark-embedding similarity, a "
+    " Further ideas did not help and were dropped. Evidence-weighted averaging over scale settings per benchmark gained about $10^{-4}$, and a "
+    "second text length scale gained nothing, while re-tuning the first model's scales for the observed composition moved ALC by only $2\\times10^{-4}$. A subject-specific GP item effect $q_{s,b}(i)$ raised ALC on the development "
+    "episodes of the first model (0.2001 to 0.2008 as its scale grew from 0 to 1). Weighting a model's past offsets by benchmark-embedding similarity, a "
     "proxy for domain-specific ability, \\emph{lowered} the within-benchmark correlation with held-out offsets from 0.31 to 0.18--0.24.")
 txt.append(
     f" A larger static embedding (\\texttt{{potion-base-32M}}) changed the within-benchmark neighbour correlation only from "
@@ -150,7 +169,7 @@ show = [("Constant 0.5", "Constant 0.5", "#9aa0a6", "--"),
         ("Zero-label prior only", "Zero-label prior only", "#ff7f0e", ":"),
         ("Full, no cross-pair pooling", "Ours, no cross-pair pooling", "#8c564b", "-."),
         ("GLMM, no item effects", "Ours, no item effects", "#2ca02c", "-"),
-        ("GLMM + GP item effects (full)", "Ours (GLMM + GP items)", "#1f77b4", "-")]
+        ("Full model", "Ours (full)", "#1f77b4", "-")]
 if use_acq:
     show.append(("Full + uncertainty acquisition (labeling.py)", "Ours + uncertainty acquisition", "#17becf", "-"))
 for key, label, c, ls in show:
@@ -189,7 +208,7 @@ print("assets written to", GEN)
 
 # Breakdown by number of co-evaluated subjects on the same benchmark (validation episodes).
 import pickle  # noqa: E402
-eps = pickle.load(open(os.path.join(ROOT, "data", "v1", "work", "eps_val.pkl"), "rb"))
+eps = pickle.load(open(os.path.join(ROOT, "data", "v1", "work", "eps_real_val.pkl"), "rb"))
 k_share = np.concatenate([[sum(q["bench"] == p["bench"] for q in ep) for p in ep] for ep in eps])
 lines = [r"\paragraph{Effect of co-evaluated subjects.}\label{app:share} Brier ALC on validation pairs grouped by the number of sampled pairs "
          r"that share the target pair's benchmark in the same episode (including itself).",
@@ -200,7 +219,7 @@ for k in sorted(set(k_share.tolist())):
     if m.sum() < 20:
         continue
     vals = [np.mean(np.asarray(X[key]["pair_alc"])[m]) for key in
-            ("Empirical mean (official baseline)", "GLMM + GP item effects (full)", "Full, no cross-pair pooling")]
+            ("Empirical mean (official baseline)", "Full model", "Full, no cross-pair pooling")]
     lines.append(f"{k} & {int(m.sum())} & " + " & ".join(f"{v:.4f}" for v in vals) + r" \\")
 lines += [r"\bottomrule\end{tabular}\end{center}"]
 with open(os.path.join(GEN, "appendix.tex"), "a") as f:

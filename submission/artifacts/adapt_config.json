@@ -1,11 +1,14 @@
 {
- "bench": 1.75,
+ "bench": 1.5,
  "pair": 0.8,
  "subject": 0.15,
- "item": 1.4,
- "rho": 0.99,
- "ell": 0.3,
- "prior_a": 2.4,
- "prior_b": 0.0,
- "pitem": 0.0
+ "item": 1.6,
+ "rho": 0.95,
+ "ell": 0.8,
+ "prior_a": 1.8,
+ "prior_b": 0.4,
+ "pitem": 0.0,
+ "tag": 0.9,
+ "centre_k": 0.5,
+ "var_scale": 0.7
 }

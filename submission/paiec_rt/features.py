@@ -151,6 +151,31 @@ def item_text_for_embedding(item):
     return text + ("\n" + extra if extra else "") + ("\n" + inter if inter else "")
 
 
+_ID_KEY = re.compile(r"(^|_)(id|ids|uuid|path|index|idx|url|hash|datetime|date|timestamp)($|_)", re.I)
+TOKEN_DIM = 512
+
+
+def feature_tokens(features):
+    """Categorical `key=value` tags of item_features; identifiers and long values are dropped."""
+    out = []
+    for part in (features or "")[:500].split(";"):
+        k, sep, v = part.partition("=")
+        k, v = k.strip(), v.strip()
+        if sep and k and v and len(v) <= 40 and not _ID_KEY.search(k):
+            out.append(k + "=" + v)
+    return sorted(set(out))
+
+
+def token_vector(features):
+    """Unit-norm hashed indicator of the tags; the inner product is the tag-overlap kernel."""
+    vec = np.zeros(TOKEN_DIM, dtype=np.float32)
+    toks = feature_tokens(features)
+    for t in toks:
+        vec[zlib.crc32(t.encode("utf-8", "ignore")) % TOKEN_DIM] = 1.0
+    n = np.linalg.norm(vec)
+    return vec / n if n > 0 else vec
+
+
 def item_key(item):
     """Identity of an item within an evaluation run (benchmark + visible content)."""
     return "%s\x1f%08x\x1f%08x\x1f%08x" % (

@@ -1,0 +1,6 @@
+0 brier 0.24302 recal 0.24097 slope 1.316 icpt 0.15
+1 brier 0.22083 recal 0.21972 slope 0.937 icpt 0.149
+3 brier 0.2051 recal 0.20464 slope 0.984 icpt 0.103
+7 brier 0.19425 recal 0.19406 slope 1.041 icpt 0.056
+15 brier 0.18659 recal 0.18643 slope 1.078 icpt 0.004
+31 brier 0.17905 recal 0.17855 slope 1.145 icpt -0.028

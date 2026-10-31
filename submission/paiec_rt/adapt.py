@@ -11,7 +11,11 @@ strengths on clusters of similar items):
 
     Cov(w(i), w(j)) = tau_item^2 * (rho * exp(-|e_i - e_j|^2 / (2 ell)) + (1 - rho) * [i == j])
 
-so a revealed label also moves predictions for semantically similar items.
+so a revealed label also moves predictions for semantically similar items. A
+second term, tau_tag^2 * <t_i, t_j>, couples items sharing categorical tags of
+item_features (t is a unit-norm tag vector stored after the text embedding).
+Text similarity is measured after removing the centroid of the benchmark's
+revealed items, so boilerplate shared by every prompt does not swamp it.
 Scales were selected by simulating the evaluation protocol on held-out
 training benchmarks. The posterior mode is found by Newton's method; its
 Laplace covariance turns the predictive logit into a probability with the
@@ -23,12 +27,24 @@ import math
 import numpy as np
 
 DEFAULT_SCALES = {"bench": 1.5, "pair": 0.8, "subject": 0.15, "item": 1.4, "pitem": 0.0,
-                  "rho": 0.99, "ell": 0.3, "prior_a": 1.4, "prior_b": 0.0}
+                  "rho": 0.99, "ell": 0.3, "prior_a": 1.4, "prior_b": 0.0, "tag": 0.0, "emb_dim": 256, "centre_k": -1.0, "var_scale": 1.0}
 
 
-def _kernel(A, B, ell):
-    d2 = np.maximum(0.0, 2.0 - 2.0 * (A @ B.T))  # unit vectors: |a-b|^2 = 2 - 2 cos
+def _kernel(A, B, ell, emb_dim):
+    A1, B1 = A[:, :emb_dim], B[:, :emb_dim]
+    d2 = np.maximum(0.0, 2.0 - 2.0 * (A1 @ B1.T))  # unit vectors: |a-b|^2 = 2 - 2 cos
     return np.exp(-d2 / (2.0 * ell))
+
+
+def _centre(E, c):
+    """Unit vectors after removing the benchmark centroid (boilerplate shared by its items)."""
+    X = E - c
+    return X / (np.linalg.norm(X, axis=1, keepdims=True) + 1e-9)
+
+
+def _tags(A, B, emb_dim):
+    """Overlap of the unit-norm tag vectors stored after the text embedding (0 when absent)."""
+    return A[:, emb_dim:] @ B[:, emb_dim:].T
 
 
 class Posterior:
@@ -67,9 +83,15 @@ class Posterior:
             scale = sc[fam]
             keys = list(d)
             E = np.stack([np.asarray(d[k], dtype=np.float64) for k in keys])
-            K = scale ** 2 * (sc["rho"] * _kernel(E, E, sc["ell"]) + (1 - sc["rho"]) * np.eye(len(keys)))
+            d = sc["emb_dim"]
+            # The centroid is shrunk towards zero while few items have been revealed.
+            c = E[:, :d].sum(0) / (len(keys) + sc["centre_k"]) if sc["centre_k"] >= 0 else np.zeros(d)
+            X = _centre(E[:, :d], c) if sc["centre_k"] >= 0 else E[:, :d]
+            K = scale ** 2 * (sc["rho"] * _kernel(X, X, sc["ell"], d) + (1 - sc["rho"]) * np.eye(len(keys)))
+            if fam == "item":
+                K = K + sc["tag"] ** 2 * _tags(E, E, d)
             Kinv = np.linalg.inv(K + 1e-8 * np.eye(len(keys)))
-            self.blocks[(fam, g)] = (keys, E, offset, Kinv, scale)
+            self.blocks[(fam, g)] = (keys, E, offset, Kinv, scale, X, c)
             for t, k in enumerate(keys):
                 self.index[(fam, g, k)] = offset + t
             P_blocks.append((offset, Kinv))
@@ -117,16 +139,24 @@ class Posterior:
             blk = self.blocks.get((fam, g))
             if blk is None:
                 extra += sc[fam] ** 2
+                if fam == "item":
+                    extra += sc["tag"] ** 2 * float(e[sc["emb_dim"]:] @ e[sc["emb_dim"]:])
                 continue
-            keys, E, off, Kinv, scale = blk
-            k_t = scale ** 2 * sc["rho"] * _kernel(e[None, :], E, sc["ell"])[0]
+            keys, E, off, Kinv, scale, X, c = blk
+            d = sc["emb_dim"]
+            x_t = _centre(e[None, :d], c) if sc["centre_k"] >= 0 else e[None, :d]
+            k_t = scale ** 2 * sc["rho"] * _kernel(x_t, X, sc["ell"], d)[0]
+            prior_var = scale ** 2
+            if fam == "item":
+                k_t = k_t + sc["tag"] ** 2 * _tags(e[None, :], E, d)[0]
+                prior_var += sc["tag"] ** 2 * float(e[d:] @ e[d:])
             j = self.index.get((fam, g, i))
             if j is not None:
                 k_t[j - off] += scale ** 2 * (1 - sc["rho"])
             a = Kinv @ k_t
             for t in range(len(keys)):
                 coef[off + t] = coef.get(off + t, 0.0) + a[t]
-            extra += max(0.0, scale ** 2 - float(k_t @ a))
+            extra += max(0.0, prior_var - float(k_t @ a))
         if not coef:
             return m, extra
         idx = np.fromiter(coef.keys(), dtype=np.int64)
@@ -137,5 +167,6 @@ class Posterior:
 
     def predict(self, s, b, i, e, m):
         mu, var = self.predict_logit(s, b, i, e, m)
-        z = mu / math.sqrt(1.0 + math.pi * var / 8.0)
+        z = mu / math.sqrt(1.0 + self.sc["var_scale"] * math.pi * var / 8.0)
         return 1.0 / (1.0 + math.exp(-z)) if z >= 0 else math.exp(z) / (1.0 + math.exp(z))
+

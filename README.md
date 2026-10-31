@@ -10,15 +10,11 @@ abilities) and two LightGBM models over subject metadata and item-text features:
 and *within-benchmark* deviation. Static Model2Vec embeddings are computed in numpy. At test time
 a logistic GLMM is fitted to **all** revealed labels in `labeled`. It has a benchmark offset (shared
 across subjects), subject–benchmark and subject offsets, and a Gaussian-process item effect over text
-embeddings (shared across subjects, correlated across similar items). The Laplace posterior
+embeddings and `item_features` tags (shared across subjects, correlated across related items). The Laplace posterior
 predictive with the probit approximation gives calibrated probabilities. Every hyperparameter was
 chosen with a simulator that replays the official streaming protocol on held-out training benchmarks.
 
-| Simulated validation (200 held-out episodes) | Brier ALC ↓ |
-|---|---|
-| Constant 0.5 | 0.2500 |
-| Empirical Mean (official baseline) | see `results/experiments.json` |
-| **Ours** | see `results/experiments.json` |
+Validation numbers for every method are in `results/experiments.json`.
 
 See `report/main.pdf` for the technical report.
 
@@ -40,7 +36,9 @@ src/                   training and simulation
   train_priors.py      LightGBM priors with a single CV-chosen round count
   prior_variants.py    out-of-fold base-rate / within-benchmark priors (analysis)
   simulate.py          protocol-faithful simulator of the streaming evaluation
-  tune.py, tune2.py    coordinate search of adaptation hyperparameters (dev episodes)
+  parsim.py            parallel episode evaluation for tuning
+  build_tags.py, make_real_episodes.py   tag vectors and platform-composition episodes
+  tune*.py             coordinate search of adaptation hyperparameters (dev episodes)
   experiments.py       validation table, ablations, robustness (val episodes)
 tools/
   build_submission.py  stage + zip + run the official check_submission_zip.py
@@ -78,9 +76,12 @@ python src/train.py data/v1 submission/artifacts
 # 2. priors (LightGBM, CV-chosen rounds), exported to JSON for the numpy runtime
 python src/train_priors.py data/v1 submission/artifacts
 # 3. simulation: episodes, tuning, validation experiments
-(cd src && python make_episodes.py ../data/v1)
-python src/tune2.py data/v1/work          # writes best_scales2.json (rho then fixed to 0.99)
-python src/experiments.py data/v1/work data/v1/work/final_scales.json results/experiments.json data/v1
+python src/build_tags.py                  # hashed item_features tag vectors
+python src/make_real_episodes.py          # episodes with the platform's observed composition
+python src/tune_tags.py                   # writes tag_scales.json (needs final_scales.json, the first model's scales)
+python src/tune_centre.py                 # writes centre_scales.json
+python src/tune4.py                       # writes v2_scales.json; paired comparison on validation episodes
+python src/experiments.py data/v1/work data/v1/work/v2_scales.json results/experiments.json data/v1
 # 4. package + official checks
 python tools/build_submission.py          # dist/paiec_glmm_gp.zip
 python tools/check_consistency.py submission ../external/measurement-db data/v1 200

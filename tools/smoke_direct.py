@@ -18,12 +18,13 @@ labeled = [[[S, items[0]], 1], [[S2, items[1]], 0], [[S2, items[2]], 1], [[S, it
 t = time.time()
 post = m._posterior(zs, cfg, labeled)
 from paiec_rt import features as F
-ps = [post.predict(F.subject_key(S), "benchmark_abc", F.item_key(it), zs.embedding(it), m._prior(zs, cfg, S, it)) for it in items[4:]]
+ps = [post.predict(F.subject_key(S), "benchmark_abc", F.item_key(it), m._vector(zs, it), m._prior(zs, cfg, S, it)) for it in items[4:]]
 print("direct path ok; %d preds in %.3fs; range %.3f-%.3f" % (len(ps), time.time() - t, min(ps), max(ps)))
 print("predict() budget0:", m.predict([S, items[5]], []), " with labels:", m.predict([S, items[5]], labeled))
 print("unknown model:", m.predict([dict(S, normalized_name="Brand New Model X", provider="Nobody"), items[6]], labeled))
 print("empty strings:", m.predict([{k: "" for k in S}, {"item_content": "", "item_features": "", "interactors": "", "benchmark_id": ""}], []))
-spec = importlib.util.spec_from_file_location("l", os.path.join(stage, "labeling.py"))
-l = importlib.util.module_from_spec(spec); spec.loader.exec_module(l)
-ctx = {"subject_id": "s1", "benchmark_id": "b1", "labels_acquired": 0, "labels_remaining": 31, "max_labels": 31, "items_remaining": 60}
-print("acq:", [l.acquisition_function([S, it], 0.5 + 0.01 * k, labeled, dict(ctx, items_remaining=60 - k)) for k, it in enumerate(items[:10])])
+tagged = [dict(it, item_features="split=test;level=%d;item_id=x%d" % (k % 3, k)) for k, it in enumerate(items)]
+lab2 = [[[S, tagged[k]], k % 3 == 0] for k in range(12)]
+post = m._posterior(zs, cfg, lab2)
+ps = [post.predict(F.subject_key(S), "benchmark_abc", F.item_key(it), m._vector(zs, it), m._prior(zs, cfg, S, it)) for it in tagged[12:18]]
+print("tag-aware predictions (level 0,1,2,...):", [round(p, 3) for p in ps])
