@@ -51,18 +51,18 @@ def load_sim_data(data_dir):
     return pairs, by_pair, E
 
 
-def sample_episode(pairs, by_pair, E, rng, split="pair"):
+def sample_episode(pairs, by_pair, E, rng, split="pair", subj_range=(1, 5), item_range=(90, 360)):
     """Pick pairs (several per benchmark) and subsample items under the cap."""
     benches = pairs["slug"].unique()
     chosen, total = [], 0
     order = rng.permutation(benches)
     for b in order:
         subs = pairs.loc[pairs["slug"] == b, "skey"].to_numpy()
-        k = min(len(subs), int(rng.integers(1, 5)))
+        k = min(len(subs), int(rng.integers(*subj_range)))
         for s in rng.choice(subs, k, replace=False):
             df = by_pair[(b, s)]
             items = df["item_id"].unique()
-            n = min(len(items), int(rng.integers(90, 360)))
+            n = min(len(items), int(rng.integers(*item_range)))
             if total + n > CAP_UNIQUE:
                 n = CAP_UNIQUE - total
             if n < 80:
@@ -212,12 +212,12 @@ def with_prior(episodes, raw):
     return out
 
 
-def make_episodes(data_dir, n=200, seed=0, split="pair"):
+def make_episodes(data_dir, n=200, seed=0, split="pair", **kw):
     pairs, by_pair, E = load_sim_data(data_dir)
     rng = np.random.default_rng(seed)
     eps = []
     while len(eps) < n:
-        ep = sample_episode(pairs, by_pair, E, rng, split)
+        ep = sample_episode(pairs, by_pair, E, rng, split, **kw)
         if ep:
             eps.append(ep)
     return eps

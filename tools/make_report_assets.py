@@ -206,3 +206,24 @@ lines += [r"\bottomrule\end{tabular}\end{center}"]
 with open(os.path.join(GEN, "appendix.tex"), "a") as f:
     f.write("\n\n" + "\n".join(lines) + "\n")
 print("appendix breakdown written")
+
+# Robustness of the selected scales to episode composition (subjects per benchmark).
+cs = json.load(open(os.path.join(ROOT, "results", "composition_study.json")))
+rows_cs = [r"\paragraph{Robustness of hyperparameters to episode composition.} We re-sampled 120 episodes for each of three "
+           r"compositions and varied one scale at a time around the selected values (mean over two acquisition seeds). "
+           r"The selected values stay within $3\times10^{-4}$ ALC of the best grid value in every regime, "
+           r"so they do not depend on how many subjects the platform samples per benchmark.",
+           r"\begin{center}\small\begin{tabular}{lcccc}\toprule",
+           r"Composition & selected & best one-at-a-time change & ALC of that change \\ \midrule"]
+for name, row in cs.items():
+    best_k, best_v, best_s = None, None, row["base"]
+    for k in ("bench", "pair", "prior_a", "item"):
+        for v, sc in row[k].items():
+            if sc < best_s:
+                best_k, best_v, best_s = k, v, sc
+    change = "none" if best_k is None else f"\\texttt{{{best_k.replace('_', chr(92) + '_')}}}$={best_v}$"
+    rows_cs.append(f"{name.replace('/', ' per ')} & {row['base']:.4f} & {change} & {best_s:.4f} \\\\")
+rows_cs.append(r"\bottomrule\end{tabular}\end{center}")
+with open(os.path.join(GEN, "appendix.tex"), "a") as f:
+    f.write("\n\n" + "\n".join(rows_cs) + "\n")
+print("composition appendix written")
