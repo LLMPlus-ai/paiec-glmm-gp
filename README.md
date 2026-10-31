@@ -95,7 +95,7 @@ All seeds are fixed. A full run takes under an hour on a laptop CPU.
   official training resource and is covered by the competition's benchmark inventory.
 * **Pretrained model:** Model2Vec `minishlab/potion-base-8M` (MIT), used frozen.
 * **Runtime:** no network access and no external APIs.
-* **AI assistance:** developed with an LLM coding assistant (Claude Code). All results were
+* **AI assistance:** developed with an LLM coding assistant. All results were
   produced by the code in this repository.
 
 ## License
