@@ -7,18 +7,23 @@
 \newcommand{\BZEROSHOT}{0.2454}
 \newcommand{\BORACLEBENCH}{0.1996}
 \newcommand{\BORACLEPAIR}{0.1824}
-\newcommand{\ALCFULL}{0.2060}
-\newcommand{\ALCEMP}{0.2474}
+\newcommand{\ALCFULL}{0.2045}
+\newcommand{\ALCEMP}{0.2443}
 \newcommand{\ALCCONST}{0.2500}
 \newcommand{\NSTARABS}{1}
 \newcommand{\NSTARWITHIN}{108}
-\newcommand{\TAUB}{1.75}
+\newcommand{\TAUB}{1.5}
 \newcommand{\TAUP}{0.8}
 \newcommand{\TAUS}{0.15}
-\newcommand{\TAUW}{1.4}
-\newcommand{\RHO}{0.99}
-\newcommand{\ELL}{0.3}
-\newcommand{\PRIORA}{2.4}
+\newcommand{\TAUW}{1.6}
+\newcommand{\RHO}{0.95}
+\newcommand{\ELL}{0.8}
+\newcommand{\PRIORA}{1.8}
+\newcommand{\PRIORB}{0.4}
+\newcommand{\TAUTAG}{0.9}
+\newcommand{\CENTREK}{0.5}
+\newcommand{\VARSCALE}{0.7}
+\newcommand{\ALCPREV}{0.2063}
 \newcommand{\DATAREV}{54074453da7b}
 \newcommand{\NELIG}{160}
 \newcommand{\NDIRS}{281}
@@ -30,5 +35,5 @@
 \newcommand{\NBENCHTL}{55}
 \newcommand{\ZIPSIZE}{14.5\,MB}
 \newcommand{\TIMEPER}{1.3\,ms (prediction) and 6\,ms (acquisition)}
-\newcommand{\ACQSENTENCE}{On the validation episodes it did not beat the platform's random acquisition (Brier ALC 0.2065 vs.\ 0.2060).}
-\newcommand{\RESULTSTEXT}{Table~\ref{tab:main} and Figure~\ref{fig:curves} summarise the validation results. The official Empirical Mean baseline reaches 0.2474: its unsmoothed estimate is badly overconfident at $n=1$ ($B_1=0.366$). The zero-label prior alone gives 0.2463, consistent with \S\ref{sec:analysis}. Almost all of the improvement comes from test-time adaptation. The GLMM with a constant prior already reaches 0.2070. Adding the learned prior gives 0.2060 once item effects are included, so the prior's contribution is real but small (about 0.0010). Item effects matter at larger budgets: removing them gives 0.2093, independent item effects 0.2087, and the GP over text embeddings 0.2060. The largest gains are at $B_{15}$ and $B_{31}$. Restricting each pair to its own labels (no pooling across the sampled pairs) gives 0.2106. Most of the improvement over the Empirical Mean therefore comes from calibrated Bayesian shrinkage itself. Pooling through the shared benchmark offset and item field adds 0.0045, and the gain grows with the number of subjects sampled on the same benchmark (Appendix~\ref{app:share}). It is available only because \texttt{labeled} carries all pairs' evidence. When subjects on a benchmark share one acquisition/evaluation split, no evaluation item is ever labeled. The method still reaches 0.2051 (vs.\ 0.2459 for the Empirical Mean), so the gains do not depend on item overlap. The mean per-pair ECE of the full model falls from 0.219, 0.175, 0.146, 0.124, 0.107, 0.095 across budgets 0, 1, 3, 7, 15 and 31. At small budgets it is dominated by the unknown benchmark base rate, since predictions sit near the population mean while pair success rates range from 7\% to 93\%. Per-pair ECE on 45--180 items is also inflated by sampling noise. Two further ideas did not help and were dropped. A subject-specific GP item effect $q_{s,b}(i)$ raised ALC on the development episodes (0.2001 to 0.2008 as its scale grew from 0 to 1). Weighting a model's past offsets by benchmark-embedding similarity, a proxy for domain-specific ability, \emph{lowered} the within-benchmark correlation with held-out offsets from 0.31 to 0.18--0.24. A larger static embedding (\texttt{potion-base-32M}) changed the within-benchmark neighbour correlation only from 0.354 to 0.357 (mean over 57 benchmarks), so we kept the 8M model.}
+\newcommand{\ACQSENTENCE}{On the validation episodes it did not beat the platform's random acquisition (Brier ALC 0.2049 vs.\ 0.2045).}
+\newcommand{\RESULTSTEXT}{Table~\ref{tab:main} and Figure~\ref{fig:curves} summarise the validation results. The official Empirical Mean baseline reaches 0.2443: its unsmoothed estimate is badly overconfident at $n=1$ ($B_1=0.366$). The zero-label prior alone gives 0.2431, consistent with \S\ref{sec:analysis}. Almost all of the improvement comes from test-time adaptation. The GLMM with a constant prior already reaches 0.2053. Adding the learned prior gives 0.2045 once item effects are included, so the prior's contribution is real but small (about 0.0008). Item effects matter at larger budgets: removing them gives 0.2077, independent item effects 0.2074, and the full item field 0.2045. The largest gains are at $B_{15}$ and $B_{31}$. Three refinements separate the full model from the first one we submitted (0.2063): removing the tag kernel gives 0.2048, removing centring 0.2049, and removing the population offset 0.2052. Restricting each pair to its own labels (no pooling across the sampled pairs) gives 0.2065. Most of the improvement over the Empirical Mean therefore comes from calibrated Bayesian shrinkage itself. Pooling through the shared benchmark offset and item field adds 0.0020, and the gain grows with the number of subjects sampled on the same benchmark (Appendix~\ref{app:share}). It is available only because \texttt{labeled} carries all pairs' evidence. When subjects on a benchmark share one acquisition/evaluation split, no evaluation item is ever labeled. The method still reaches 0.2021 (vs.\ 0.2403 for the Empirical Mean), so the gains do not depend on item overlap. The mean per-pair ECE of the full model falls from 0.219, 0.190, 0.160, 0.135, 0.120, 0.111 across budgets 0, 1, 3, 7, 15 and 31. At small budgets it is dominated by the unknown benchmark base rate, since predictions sit near the population mean while pair success rates range from 7\% to 93\%. Per-pair ECE on about 45--70 items is also inflated by sampling noise. Further ideas did not help and were dropped. Evidence-weighted averaging over scale settings per benchmark gained about $10^{-4}$, and a second text length scale gained nothing, while re-tuning the first model's scales for the observed composition moved ALC by only $2\times10^{-4}$. A subject-specific GP item effect $q_{s,b}(i)$ raised ALC on the development episodes of the first model (0.2001 to 0.2008 as its scale grew from 0 to 1). Weighting a model's past offsets by benchmark-embedding similarity, a proxy for domain-specific ability, \emph{lowered} the within-benchmark correlation with held-out offsets from 0.31 to 0.18--0.24. A larger static embedding (\texttt{potion-base-32M}) changed the within-benchmark neighbour correlation only from 0.354 to 0.357 (mean over 57 benchmarks), so we kept the 8M model.}
