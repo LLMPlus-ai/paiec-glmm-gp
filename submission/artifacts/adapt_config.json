@@ -6,9 +6,9 @@
  "rho": 0.95,
  "ell": 0.8,
  "prior_a": 1.8,
- "prior_b": 0.4,
+ "prior_b": -1.0,
  "pitem": 0.0,
  "tag": 0.9,
  "centre_k": 0.5,
- "var_scale": 0.7
+ "var_scale": 1.0
 }

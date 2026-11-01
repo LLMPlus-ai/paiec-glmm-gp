@@ -11,10 +11,14 @@ and *within-benchmark* deviation. Static Model2Vec embeddings are computed in nu
 a logistic GLMM is fitted to **all** revealed labels in `labeled`. It has a benchmark offset (shared
 across subjects), subject–benchmark and subject offsets, and a Gaussian-process item effect over text
 embeddings and `item_features` tags (shared across subjects, correlated across related items). The Laplace posterior
-predictive with the probit approximation gives calibrated probabilities. Every hyperparameter was
-chosen with a simulator that replays the official streaming protocol on held-out training benchmarks.
+predictive with the probit approximation gives calibrated probabilities. Hyperparameters were
+chosen with a simulator that replays the official streaming protocol on held-out training benchmarks,
+except for one global prior offset and a variance multiplier, which were chosen from aggregate
+formative scores because the private pool's success rates differ from the public data.
 
-Validation numbers for every method are in `results/experiments.json`.
+Validation numbers for every method are in `results/experiments.json`. Formative runs are in
+`results/platform_runs.txt` and `results/submissions.md`; single runs vary by about 0.02, so compare
+configurations with `tools/analyze_platform.py`, not by their best score.
 
 See `report/main.pdf` for the technical report.
 
@@ -40,12 +44,15 @@ src/                   training and simulation
   build_tags.py, make_real_episodes.py   tag vectors and platform-composition episodes
   tune*.py             coordinate search of adaptation hyperparameters (dev episodes)
   experiments.py       validation table, ablations, robustness (val episodes)
+  recheck_sim.py, tune_hard.py   simulator under low-success populations
 tools/
   build_submission.py  stage + zip + run the official check_submission_zip.py
   local_eval.py        end-to-end run of a submission dir via the official AcquisitionHook
   check_consistency.py runtime features == training features
   smoke_direct.py      direct call of the runtime internals (no fallback)
   make_report_assets.py tables/figures/macros for the report
+  analyze_platform.py  compares formative runs, adjusted for benchmark
+  build_variants.py    config-only ZIPs for platform comparisons
 experimental/
   labeling_uncertainty.py  evaluated acquisition policy (not submitted; did not beat random)
 report/                NeurIPS-format technical report (LaTeX)
@@ -78,9 +85,13 @@ python src/train_priors.py data/v1 submission/artifacts
 # 3. simulation: episodes, tuning, validation experiments
 python src/build_tags.py                  # hashed item_features tag vectors
 python src/make_real_episodes.py          # episodes with the platform's observed composition
-python src/tune_tags.py                   # writes tag_scales.json (needs final_scales.json, the first model's scales)
+# data/v1/work/final_scales.json holds the first model's scales, written by hand:
+# {"bench":1.75,"pair":0.8,"subject":0.15,"item":1.4,"rho":0.99,"ell":0.3,"prior_a":2.4,"prior_b":0.0,"pitem":0.0}
+python src/tune_tags.py                   # writes tag_scales.json
 python src/tune_centre.py                 # writes centre_scales.json
 python src/tune4.py                       # writes v2_scales.json; paired comparison on validation episodes
+# submission/artifacts/adapt_config.json is v2_scales.json with prior_b=-1.0 and var_scale=1.0,
+# the two values chosen from formative runs (tools/analyze_platform.py)
 python src/experiments.py data/v1/work data/v1/work/v2_scales.json results/experiments.json data/v1
 # 4. package + official checks
 python tools/build_submission.py          # dist/paiec_glmm_gp.zip
@@ -96,6 +107,8 @@ All seeds are fixed. A full run takes under an hour on a laptop CPU.
   official training resource and is covered by the competition's benchmark inventory.
 * **Pretrained model:** Model2Vec `minishlab/potion-base-8M` (MIT), used frozen.
 * **Runtime:** no network access and no external APIs.
+* **Formative feedback:** used only in aggregate, to choose the global offset and variance multiplier.
+  No attempts to identify anonymous subjects or benchmarks, no label probing, no per-benchmark settings.
 * **AI assistance:** developed with an LLM coding assistant. All results were
   produced by the code in this repository.
 

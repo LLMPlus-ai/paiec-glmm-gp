@@ -18,3 +18,6 @@
 | 1024037 | 2026-10-31 | abf7e99cc9fd | first-model scales, var_scale=0.7 | Finished: 0.2077 |
 | 1024044 | 2026-10-31 | ed4803c3d8ff | first-model scales, prior_a=1.8 | Finished: 0.1647 |
 | 1024049 | 2026-10-31 | 2545f907a326 | first-model scales, prior_b=-0.5 | Finished: 0.1839 |
+
+Later formative runs are listed one per line in `platform_runs.txt`, with the pair-level ALC of each run.
+Because the sampled pairs differ between runs, compare configurations with `tools/analyze_platform.py`.

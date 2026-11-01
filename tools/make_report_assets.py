@@ -5,13 +5,15 @@ Usage: python make_report_assets.py   (run from the repository root)
 
 import json
 import os
+import sys
 
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
-ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.normpath(os.path.join(HERE, ".."))
 GEN = os.path.join(ROOT, "report", "generated")
 os.makedirs(GEN, exist_ok=True)
 A = json.load(open(os.path.join(ROOT, "results", "analysis.json")))
@@ -20,10 +22,16 @@ CV = json.load(open(os.path.join(ROOT, "data", "v1", "work", "priors_cv.json")))
 CFG = json.load(open(os.path.join(ROOT, "submission", "artifacts", "adapt_config.json")))
 META = json.load(open(os.path.join(ROOT, "results", "meta.json")))
 BUDGETS = [0, 1, 3, 7, 15, 31]
+TUNED = json.load(open(os.path.join(ROOT, "data", "v1", "work", "v2_scales.json")))
+sys.path.insert(0, HERE)
+from analyze_platform import fit  # noqa: E402
+PLAT, PLAT_PAIRS, PLAT_RUNS, PLAT_BENCH = fit(os.path.join(ROOT, "results", "platform_runs.txt"))
 
+SELECTED = "v2bm10v1"
 f3 = lambda v: f"{v:.3f}"
 f4 = lambda v: f"{v:.4f}"
 full = X["Full model"]
+sub = X["Submitted configuration"]
 prev = X["Previous model (first submission)"]
 emp = X["Empirical mean (official baseline)"]
 acq = X.get("Full + uncertainty acquisition (labeling.py)")
@@ -41,7 +49,15 @@ macros = {
     "TAUB": str(CFG["bench"]), "TAUP": str(CFG["pair"]), "TAUS": str(CFG["subject"]), "TAUW": str(CFG["item"]),
     "RHO": str(CFG["rho"]), "ELL": str(CFG["ell"]), "PRIORA": str(CFG["prior_a"]),
     "PRIORB": str(CFG["prior_b"]), "TAUTAG": str(CFG["tag"]), "CENTREK": str(CFG["centre_k"]), "VARSCALE": str(CFG["var_scale"]),
-    "ALCPREV": f4(prev["alc"]),
+    "ALCPREV": f4(prev["alc"]), "ALCSUB": f4(sub["alc"]),
+    "TUNEDPRIORB": str(TUNED["prior_b"]), "TUNEDVAR": str(TUNED["var_scale"]),
+    "RWFULL": f4(X["reweighted"]["Full model"]), "RWSUB": f4(X["reweighted"]["Submitted configuration"]),
+    "RWPREV": f4(X["reweighted"]["Previous model (first submission)"]),
+    "PLATRUNS": str(PLAT_RUNS), "PLATPAIRS": str(PLAT_PAIRS), "PLATBENCH": str(len(PLAT_BENCH)), "PLATCFGS": str(len(PLAT)),
+    "PLATSUB": f4(PLAT[SELECTED]["raw"]), "PLATSUBRUNS": str(PLAT[SELECTED]["runs"]),
+    "PLATSUBDIFF": f"{PLAT[SELECTED]['diff']:.4f}".replace("-", "$-$"), "PLATSUBSE": f4(PLAT[SELECTED]["se"]),
+    "PLATFIRST": f4(PLAT["ctrl"]["raw"]), "PLATFIRSTRUNS": str(PLAT["ctrl"]["runs"]),
+    "PLATFIRSTLO": f3(PLAT["ctrl"]["lo"]), "PLATFIRSTHI": f3(PLAT["ctrl"]["hi"]),
     "DATAREV": META["data_revision"][:12], "NELIG": str(META["n_eligible"]), "NDIRS": str(META["n_dirs"]),
     "NBENCH": str(META["n_bench"]), "NRESP": f"{META['n_resp']:,}".replace(",", "{,}"),
     "NSUBJ": f"{META['n_subj']:,}".replace(",", "{,}"), "NITEMS": f"{META['n_items']:,}".replace(",", "{,}"),
@@ -66,7 +82,8 @@ rows = [
     ("Full without centring", "Full without centring"),
     ("Full without population offset", "Full without population offset (prior_b=0)"),
     ("First submitted model", "Previous model (first submission)"),
-    ("\\textbf{Full model}", "Full model"),
+    ("\\textbf{Full model (simulator-tuned)}", "Full model"),
+    ("\\textbf{Submitted configuration}", "Submitted configuration"),
     ("\\quad full, no cross-pair pooling", "Full, no cross-pair pooling"),
     ("\\quad full + uncertainty acquisition", "Full + uncertainty acquisition (labeling.py)"),
 ]
@@ -105,6 +122,25 @@ if wide_keys:
         lines.append(f"{k.split('] ')[1]} & {b} & {r['alc']:.4f} $\\pm$ {r['se']:.4f} \\\\")
 lines += [r"\bottomrule", r"\end{tabular}", r"\end{table}"]
 open(os.path.join(GEN, "main_table.tex"), "w").write("\n".join(lines) + "\n")
+
+# Formative platform comparison.
+plat_rows = [("v2p04", "Simulator-tuned, $c=0.4$, $\\kappa=0.7$"), ("v2b0", "Simulator-tuned, $c=0$, $\\kappa=0.7$"),
+             ("v2bm05", "Simulator-tuned, $c=-0.5$, $\\kappa=0.7$"), ("v2bm10", "Simulator-tuned, $c=-1$, $\\kappa=0.7$"),
+             ("v2bm15", "Simulator-tuned, $c=-1.5$, $\\kappa=0.7$"), ("v2bm10v1", "\\textbf{Simulator-tuned, $c=-1$, $\\kappa=1$ (submitted)}"),
+             ("ctrl", "First model, $c=0$ (reference)"), ("bm05", "First model, $c=-0.5$"), ("bm10", "First model, $c=-1$"),
+             ("tag", "First model + tag kernel, $c=0$"), ("b25", "First model, $\\tau_b=2.5$, $c=0$"), ("a18", "First model, $a=1.8$, $c=0$"),
+             ("a18bm05", "First model, $a=1.8$, $c=-0.5$")]
+lines = [r"\begin{table}[t]", r"\centering",
+         r"\caption{Formative platform runs. Raw is the mean of the per-run Brier ALC. The difference comes from a least-squares fit of pair-level "
+         r"ALC on benchmark and configuration, with standard errors clustered by run (lower is better). Each run resamples its own pairs. A single run has no standard error, and those from a few runs are unreliable.}",
+         r"\label{tab:platform}", r"\small", r"\begin{tabular}{lccc}", r"\toprule",
+         r"Configuration & Runs & Raw ALC & Difference from reference \\", r"\midrule"]
+for key, label in plat_rows:
+    r = PLAT[key]
+    diff = "---" if key == "ctrl" else f"{r['diff']:+.4f}" if r["runs"] < 2 else f"{r['diff']:+.4f} $\\pm$ {r['se']:.4f}"
+    lines.append(f"{label} & {r['runs']} & {r['raw']:.4f} & {diff} \\\\")
+lines += [r"\bottomrule", r"\end{tabular}", r"\end{table}"]
+open(os.path.join(GEN, "platform_table.tex"), "w").write("\n".join(lines) + "\n")
 
 # Results narrative with numbers filled in.
 nopool = X.get("Full, no cross-pair pooling")
@@ -169,7 +205,8 @@ show = [("Constant 0.5", "Constant 0.5", "#9aa0a6", "--"),
         ("Zero-label prior only", "Zero-label prior only", "#ff7f0e", ":"),
         ("Full, no cross-pair pooling", "Ours, no cross-pair pooling", "#8c564b", "-."),
         ("GLMM, no item effects", "Ours, no item effects", "#2ca02c", "-"),
-        ("Full model", "Ours (full)", "#1f77b4", "-")]
+        ("Full model", "Ours (simulator-tuned)", "#1f77b4", "-"),
+        ("Submitted configuration", "Ours (submitted)", "#9467bd", "-")]
 if use_acq:
     show.append(("Full + uncertainty acquisition (labeling.py)", "Ours + uncertainty acquisition", "#17becf", "-"))
 for key, label, c, ls in show:

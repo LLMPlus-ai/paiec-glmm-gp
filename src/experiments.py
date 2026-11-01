@@ -12,6 +12,7 @@ import pickle
 import sys
 
 import numpy as np
+from scipy import stats
 
 sys.path.insert(0, "src")
 sys.path.insert(0, "submission")
@@ -60,6 +61,14 @@ def run(episodes, make_pred, mode="model", policy="random", pooling=True):
             "ece": ece, "pair_alc": alc.tolist(), "n_pairs": int(len(alc))}
 
 
+def population_weights(ybar, a, b):
+    """Weights that move the pair success-rate histogram of the episodes towards Beta(a, b)."""
+    h, _ = np.histogram(ybar, np.linspace(0, 1, 11), density=True)
+    w = stats.beta(a, b).pdf(ybar) / np.maximum(h[np.minimum((ybar * 10).astype(int), 9)], 0.05)
+    w = np.minimum(w, np.percentile(w, 99))
+    return w / w.sum()
+
+
 def main(work, scales_path, out_path):
     best = json.load(open(scales_path))
     v1 = json.load(open(f"{work}/final_scales.json"))
@@ -86,8 +95,16 @@ def main(work, scales_path, out_path):
     log("Full without centring", run(val, P(centre_k=-1.0, ell=0.3)))
     log("Full without population offset (prior_b=0)", run(val, P(prior_b=0.0)))
     log("Full model", run(val, P()))
+    submitted = json.load(open("submission/artifacts/adapt_config.json"))
+    log("Submitted configuration", run(val, lambda: Predictor(submitted)))
     log("Full, no cross-pair pooling", run(val, P(), pooling=False))
     log("Full + uncertainty acquisition (labeling.py)", run(val, P(), policy=labeling_policy()))
+    # The same pairs reweighted to a low-success population like the formative runs.
+    ybar = np.array([np.clip(p["eval_y"].mean(), 0.005, 0.995) for ep in val for p in ep])
+    w = population_weights(ybar, 1.2, 2.8)
+    res["reweighted"] = {k: float(np.dot(res[k]["pair_alc"], w)) for k in
+                         ("Previous model (first submission)", "Full model", "Submitted configuration")}
+    print("reweighted", res["reweighted"], flush=True)
     # Robustness: one acquisition/evaluation split per benchmark (no item overlap).
     kw = dict(subj_range=(1, 3), item_range=(88, 137))
     vb = with_prior(make_episodes(sys.argv[4] if len(sys.argv) > 4 else "data/v1", n=200, seed=2, split="bench", **kw), raw)
@@ -97,6 +114,7 @@ def main(work, scales_path, out_path):
     wide = with_prior(make_episodes(sys.argv[4] if len(sys.argv) > 4 else "data/v1", n=200, seed=2), raw)
     log("[1-4 subjects, 90-360 items] Previous model", run(wide, lambda: Predictor(v1)))
     log("[1-4 subjects, 90-360 items] Full", run(wide, P()))
+    log("[1-4 subjects, 90-360 items] Submitted configuration", run(wide, lambda: Predictor(submitted)))
 
 
 if __name__ == "__main__":
