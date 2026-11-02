@@ -150,7 +150,8 @@ lines = [r"\begin{table}[t]", r"\centering",
          r"Configuration & Runs & Raw ALC & Difference from reference \\", r"\midrule"]
 for key, label in plat_rows:
     r = PLAT[key]
-    diff = "---" if key == "ctrl" else f"{r['diff']:+.4f}" if r["runs"] < 2 else f"{r['diff']:+.4f} $\\pm$ {r['se']:.4f}"
+    d = f"{r['diff']:+.4f}".replace("-", "$-$")
+    diff = "---" if key == "ctrl" else d if r["runs"] < 2 else f"{d} $\\pm$ {r['se']:.4f}"
     lines.append(f"{label} & {r['runs']} & {r['raw']:.4f} & {diff} \\\\")
 lines += [r"\bottomrule", r"\end{tabular}", r"\end{table}"]
 open(os.path.join(GEN, "platform_table.tex"), "w").write("\n".join(lines) + "\n")
