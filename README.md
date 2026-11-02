@@ -13,12 +13,15 @@ across subjects), subject–benchmark and subject offsets, and a Gaussian-proces
 embeddings and `item_features` tags (shared across subjects, correlated across related items). The Laplace posterior
 predictive with the probit approximation gives calibrated probabilities. Hyperparameters were
 chosen with a simulator that replays the official streaming protocol on held-out training benchmarks,
-except for one global prior offset and a variance multiplier, which were chosen from aggregate
-formative scores because the private pool's success rates differ from the public data.
+except for one global prior offset, which was chosen from aggregate formative scores because
+the private pool's success rates appear to differ from the public data.
 
 Validation numbers for every method are in `results/experiments.json`. Formative runs are in
 `results/platform_runs.txt` and `results/submissions.md`; single runs vary by about 0.02, so compare
 configurations with `tools/analyze_platform.py`, not by their best score.
+
+**Selected submission:** Codabench 1023987, ZIP SHA-256 prefix `9e00588adb29`. `python tools/build_submission.py`
+builds a ZIP with the same contents.
 
 See `report/main.pdf` for the technical report.
 
@@ -45,6 +48,7 @@ src/                   training and simulation
   tune*.py             coordinate search of adaptation hyperparameters (dev episodes)
   experiments.py       validation table, ablations, robustness (val episodes)
   recheck_sim.py, tune_hard.py   simulator under low-success populations
+  finalists.py         simulated validation of the configurations compared on the platform
 tools/
   build_submission.py  stage + zip + run the official check_submission_zip.py
   local_eval.py        end-to-end run of a submission dir via the official AcquisitionHook
@@ -90,8 +94,8 @@ python src/make_real_episodes.py          # episodes with the platform's observe
 python src/tune_tags.py                   # writes tag_scales.json
 python src/tune_centre.py                 # writes centre_scales.json
 python src/tune4.py                       # writes v2_scales.json; paired comparison on validation episodes
-# submission/artifacts/adapt_config.json is v2_scales.json with prior_b=-1.0 and var_scale=1.0,
-# the two values chosen from formative runs (tools/analyze_platform.py)
+# submission/artifacts/adapt_config.json is v2_scales.json with prior_b=-1.0, the one value
+# chosen from formative runs (tools/analyze_platform.py); src/finalists.py simulates the finalists
 python src/experiments.py data/v1/work data/v1/work/v2_scales.json results/experiments.json data/v1
 # 4. package + official checks
 python tools/build_submission.py          # dist/paiec_glmm_gp.zip
@@ -107,7 +111,7 @@ All seeds are fixed. A full run takes under an hour on a laptop CPU.
   official training resource and is covered by the competition's benchmark inventory.
 * **Pretrained model:** Model2Vec `minishlab/potion-base-8M` (MIT), used frozen.
 * **Runtime:** no network access and no external APIs.
-* **Formative feedback:** used only in aggregate, to choose the global offset and variance multiplier.
+* **Formative feedback:** used only in aggregate, to choose the global prior offset.
   No attempts to identify anonymous subjects or benchmarks, no label probing, no per-benchmark settings.
 * **AI assistance:** developed with an LLM coding assistant. All results were
   produced by the code in this repository.

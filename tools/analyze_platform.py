@@ -14,16 +14,18 @@ import sys
 import numpy as np
 
 
-def load(path):
+def load(path, before=None):
     rows = []
     for line in open(path):
         t = line.split()
-        rows += [(t[1], t[0], t[i], float(t[i + 1])) for i in range(2, len(t), 2)]
+        if before is None or int(t[0]) < before:
+            rows += [(t[1], t[0], t[i], float(t[i + 1])) for i in range(2, len(t), 2)]
     return rows
 
 
-def fit(path="results/platform_runs.txt", ref="ctrl"):
-    rows = load(path)
+def fit(path="results/platform_runs.txt", ref="ctrl", before=None):
+    """before: keep only runs with a smaller submission ID."""
+    rows = load(path, before)
     cfgs = sorted({r[0] for r in rows if r[0] != ref})
     benches = sorted({r[2] for r in rows})
     runs = sorted({r[1] for r in rows})

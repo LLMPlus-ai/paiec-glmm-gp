@@ -1,0 +1,6 @@
+Submitted configuration                              ALC=0.2131 ±0.0015  [0.2826, 0.2412, 0.2138, 0.196, 0.1848, 0.1769]
+Simulator-tuned, c=-1, kappa=1                       ALC=0.2127 ±0.0015  [0.2773, 0.2398, 0.2138, 0.1967, 0.1855, 0.1777]
+First model, c=-1                                    ALC=0.2124 ±0.0016  [0.2759, 0.2382, 0.2133, 0.1967, 0.1863, 0.1793]
+First model, a=1.8, c=-0.5                           ALC=0.2087 ±0.0015  [0.2574, 0.2324, 0.211, 0.1959, 0.186, 0.1791]
+[1-4 subjects, 90-360 items] Submitted configuration ALC=0.2112 ±0.0023  [0.2816, 0.2334, 0.2113, 0.1969, 0.1854, 0.1761]
+reweighted {'Previous model (first submission)': 0.2014, 'Full model': 0.2066, 'Submitted configuration': 0.1903, 'Simulator-tuned, c=-1, kappa=1': 0.1909, 'First model, c=-1': 0.1924, 'First model, a=1.8, c=-0.5': 0.1955}

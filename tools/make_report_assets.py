@@ -27,7 +27,12 @@ sys.path.insert(0, HERE)
 from analyze_platform import fit  # noqa: E402
 PLAT, PLAT_PAIRS, PLAT_RUNS, PLAT_BENCH = fit(os.path.join(ROOT, "results", "platform_runs.txt"))
 
-SELECTED = "v2bm10v1"
+SELECTED = "v2bm10"
+FINALISTS = ["v2bm10", "v2bm10v1", "bm10", "a18bm05"]
+H2H_FIRST = 1026621   # first run of the balanced head-to-head of FINALISTS
+EARLY = fit(os.path.join(ROOT, "results", "platform_runs.txt"), before=H2H_FIRST)[0]
+H2H_RUNS = sum(int(l.split()[0]) >= H2H_FIRST for l in open(os.path.join(ROOT, "results", "platform_runs.txt")))
+FIN_DIFF = [PLAT[k]["diff"] for k in FINALISTS]
 f3 = lambda v: f"{v:.3f}"
 f4 = lambda v: f"{v:.4f}"
 full = X["Full model"]
@@ -53,6 +58,14 @@ macros = {
     "TUNEDPRIORB": str(TUNED["prior_b"]), "TUNEDVAR": str(TUNED["var_scale"]),
     "RWFULL": f4(X["reweighted"]["Full model"]), "RWSUB": f4(X["reweighted"]["Submitted configuration"]),
     "RWPREV": f4(X["reweighted"]["Previous model (first submission)"]),
+    "RWKONE": f4(X["reweighted"]["Simulator-tuned, c=-1, kappa=1"]), "RWBMTEN": f4(X["reweighted"]["First model, c=-1"]),
+    "RWAEIGHT": f4(X["reweighted"]["First model, a=1.8, c=-0.5"]),
+    "ALCAEIGHT": f4(X["First model, a=1.8, c=-0.5"]["alc"]),
+    "HTWORUNS": str(H2H_RUNS), "HTWOSPREAD": f3(max(FIN_DIFF) - min(FIN_DIFF)),
+    "HTWOSE": f3(max(PLAT[k]["se"] for k in FINALISTS)), "HTWOMINRUNS": str(min(PLAT[k]["runs"] for k in FINALISTS)),
+    "EARLYKONE": f3(-EARLY["v2bm10v1"]["diff"]), "EARLYKONERUNS": str(EARLY["v2bm10v1"]["runs"]),
+    "EARLYSUB": f3(-EARLY["v2bm10"]["diff"]),
+    "PLATSUBGAIN": f3(-PLAT[SELECTED]["diff"]),
     "PLATRUNS": str(PLAT_RUNS), "PLATPAIRS": str(PLAT_PAIRS), "PLATBENCH": str(len(PLAT_BENCH)), "PLATCFGS": str(len(PLAT)),
     "PLATSUB": f4(PLAT[SELECTED]["raw"]), "PLATSUBRUNS": str(PLAT[SELECTED]["runs"]),
     "PLATSUBDIFF": f"{PLAT[SELECTED]['diff']:.4f}".replace("-", "$-$"), "PLATSUBSE": f4(PLAT[SELECTED]["se"]),
@@ -125,8 +138,8 @@ open(os.path.join(GEN, "main_table.tex"), "w").write("\n".join(lines) + "\n")
 
 # Formative platform comparison.
 plat_rows = [("v2p04", "Simulator-tuned, $c=0.4$, $\\kappa=0.7$"), ("v2b0", "Simulator-tuned, $c=0$, $\\kappa=0.7$"),
-             ("v2bm05", "Simulator-tuned, $c=-0.5$, $\\kappa=0.7$"), ("v2bm10", "Simulator-tuned, $c=-1$, $\\kappa=0.7$"),
-             ("v2bm15", "Simulator-tuned, $c=-1.5$, $\\kappa=0.7$"), ("v2bm10v1", "\\textbf{Simulator-tuned, $c=-1$, $\\kappa=1$ (submitted)}"),
+             ("v2bm05", "Simulator-tuned, $c=-0.5$, $\\kappa=0.7$"), ("v2bm10", "\\textbf{Simulator-tuned, $c=-1$, $\\kappa=0.7$ (submitted)}"),
+             ("v2bm15", "Simulator-tuned, $c=-1.5$, $\\kappa=0.7$"), ("v2bm10v1", "Simulator-tuned, $c=-1$, $\\kappa=1$"),
              ("ctrl", "First model, $c=0$ (reference)"), ("bm05", "First model, $c=-0.5$"), ("bm10", "First model, $c=-1$"),
              ("tag", "First model + tag kernel, $c=0$"), ("b25", "First model, $\\tau_b=2.5$, $c=0$"), ("a18", "First model, $a=1.8$, $c=0$"),
              ("a18bm05", "First model, $a=1.8$, $c=-0.5$")]

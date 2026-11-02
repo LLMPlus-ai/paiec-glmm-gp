@@ -21,3 +21,8 @@
 
 Later formative runs are listed one per line in `platform_runs.txt`, with the pair-level ALC of each run.
 Because the sampled pairs differ between runs, compare configurations with `tools/analyze_platform.py`.
+
+**Selected for final evaluation:** 1023987 (`paiec_c4bm10.zip`, sha256 9e00588adb29; also run as 1023992).
+It is the simulator-tuned configuration with prior_b=-1.0. On 2 Nov a balanced head-to-head of four finalists
+(22 runs) left them within 0.004 of each other, below one standard error, so only prior_b was taken from
+formative feedback. The 30 remaining queued runs were cancelled.
